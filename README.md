@@ -194,7 +194,7 @@ npm run prisma:migrate -- --name init
 npm run dev
 ```
 
-Workers are implemented in `src/jobs/*.worker.ts`. In production they should run as separate processes. For local testing, import the needed worker entrypoint in a small runner or execute it with `ts-node-dev`.
+Workers are implemented in `src/jobs/*.worker.ts`. In production they should run as separate processes. For local testing, run all workers with `npm run worker`, or run one queue with `npm run worker:payout`, `npm run worker:deposit`, or `npm run worker:sweep`.
 
 ## How to Test
 
@@ -253,6 +253,13 @@ Run reconciliation:
 
 ```bash
 curl -X POST http://localhost:4000/reconciliation/run
+```
+
+
+Import the Postman collection from:
+
+```txt
+postman/Nextrade-Core-MVP.postman_collection.json
 ```
 
 ## Trade-offs

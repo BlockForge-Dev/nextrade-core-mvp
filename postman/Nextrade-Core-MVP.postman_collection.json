@@ -1,0 +1,80 @@
+{
+  "info": {
+    "name": "Nextrade Core Backend MVP",
+    "description": "Postman collection for the Sepolia ETH ledger-first Nextrade backend MVP.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "userId", "value": "" },
+    { "key": "payoutId", "value": "" },
+    { "key": "sweepId", "value": "" },
+    { "key": "fromBlock", "value": "" },
+    { "key": "externalAddress", "value": "0x0000000000000000000000000000000000000000" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": { "method": "GET", "url": "{{baseUrl}}/healthz" }
+    },
+    {
+      "name": "Create User",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo@nextrade.test\"\n}" },
+        "url": "{{baseUrl}}/users"
+      }
+    },
+    {
+      "name": "Get Deposit Address",
+      "request": { "method": "POST", "url": "{{baseUrl}}/users/{{userId}}/deposit-address" }
+    },
+    {
+      "name": "Sync Deposits",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"fromBlock\": \"{{fromBlock}}\"\n}" },
+        "url": "{{baseUrl}}/deposits/sync"
+      }
+    },
+    {
+      "name": "Get User Balance",
+      "request": { "method": "GET", "url": "{{baseUrl}}/users/{{userId}}/balance" }
+    },
+    {
+      "name": "Create Payout",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "payout-{{$timestamp}}" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"toAddress\": \"{{externalAddress}}\",\n  \"amount\": \"0.01\"\n}" },
+        "url": "{{baseUrl}}/payouts"
+      }
+    },
+    {
+      "name": "Get Payout Status",
+      "request": { "method": "GET", "url": "{{baseUrl}}/payouts/{{payoutId}}" }
+    },
+    {
+      "name": "Run Sweeps",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"minAmount\": \"0.001\"\n}" },
+        "url": "{{baseUrl}}/sweeps/run"
+      }
+    },
+    {
+      "name": "Get Sweep Status",
+      "request": { "method": "GET", "url": "{{baseUrl}}/sweeps/{{sweepId}}" }
+    },
+    {
+      "name": "Run Reconciliation",
+      "request": { "method": "POST", "url": "{{baseUrl}}/reconciliation/run" }
+    }
+  ]
+}
