@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WalletType {
+  DEPOSIT
+  TREASURY
+}
+
+enum DepositStatus {
+  DETECTED
+  CONFIRMING
+  CREDITED
+  IGNORED_DUPLICATE
+  FAILED
+}
+
+enum PayoutStatus {
+  REQUESTED
+  RESERVED
+  QUEUED
+  SIGNING
+  BROADCASTED
+  CONFIRMING
+  SUCCEEDED
+  FAILED_RETRYABLE
+  FAILED_TERMINAL
+}
+
+enum SweepStatus {
+  PENDING
+  BROADCASTED
+  CONFIRMING
+  SUCCEEDED
+  FAILED
+}
+
+enum ChainTransactionType {
+  DEPOSIT
+  PAYOUT
+  SWEEP
+}
+
+enum ChainTransactionStatus {
+  DETECTED
+  BROADCASTED
+  CONFIRMING
+  CONFIRMED
+  FAILED
+  UNKNOWN
+}
+
+enum LedgerEntryType {
+  DEPOSIT_CREDIT
+  PAYOUT_RESERVE
+  PAYOUT_DEBIT
+  PAYOUT_RESERVE_RELEASE
+  SWEEP_INTERNAL_MOVE
+  FEE_DEBIT
+}
+
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  createdAt      DateTime        @default(now())
+  wallets        Wallet[]
+  ledgerAccounts LedgerAccount[]
+  deposits       Deposit[]
+  payouts        Payout[]
+}
+
+model Wallet {
+  id        String     @id @default(cuid())
+  userId    String?
+  user      User?      @relation(fields: [userId], references: [id])
+  type      WalletType
+  chain     String
+  address   String
+  path      String?
+  createdAt DateTime   @default(now())
+  deposits  Deposit[]
+  sweeps    Sweep[]
+
+  @@unique([chain, address])
+  @@index([userId, type])
+}
+
+model LedgerAccount {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id])
+  asset     String
+  createdAt DateTime      @default(now())
+  entries   LedgerEntry[]
+
+  @@unique([userId, asset])
+}
+
+model LedgerEntry {
+  id              String          @id @default(cuid())
+  ledgerAccountId String
+  ledgerAccount   LedgerAccount   @relation(fields: [ledgerAccountId], references: [id])
+  type            LedgerEntryType
+  asset           String
+  amountWei       Decimal         @db.Decimal(78, 0)
+  referenceType   String
+  referenceId     String
+  createdAt       DateTime        @default(now())
+
+  @@index([ledgerAccountId, asset])
+  @@index([referenceType, referenceId])
+}
+
+model Deposit {
+  id                 String            @id @default(cuid())
+  userId             String
+  user               User              @relation(fields: [userId], references: [id])
+  walletId           String
+  wallet             Wallet            @relation(fields: [walletId], references: [id])
+  chain              String
+  asset              String
+  txHash             String
+  fromAddress        String
+  toAddress          String
+  amountWei          Decimal           @db.Decimal(78, 0)
+  blockNumber        BigInt
+  confirmationCount  Int               @default(0)
+  status             DepositStatus
+  idempotencyKey     String            @unique
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  chainTransactionId String?
+  chainTransaction   ChainTransaction? @relation(fields: [chainTransactionId], references: [id])
+
+  @@index([userId, status])
+  @@index([txHash])
+}
+
+model Payout {
+  id                 String            @id @default(cuid())
+  userId             String
+  user               User              @relation(fields: [userId], references: [id])
+  chain              String
+  asset              String
+  toAddress          String
+  amountWei          Decimal           @db.Decimal(78, 0)
+  status             PayoutStatus
+  idempotencyKey     String            @unique
+  txHash             String?
+  failureReason      String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  chainTransactionId String?
+  chainTransaction   ChainTransaction? @relation(fields: [chainTransactionId], references: [id])
+
+  @@index([userId, status])
+  @@index([txHash])
+}
+
+model Sweep {
+  id                 String            @id @default(cuid())
+  walletId           String
+  wallet             Wallet            @relation(fields: [walletId], references: [id])
+  chain              String
+  asset              String
+  toAddress          String
+  amountWei          Decimal           @db.Decimal(78, 0)
+  status             SweepStatus
+  txHash             String?
+  failureReason      String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  chainTransactionId String?
+  chainTransaction   ChainTransaction? @relation(fields: [chainTransactionId], references: [id])
+
+  @@index([walletId, status])
+}
+
+model ChainTransaction {
+  id                String                 @id @default(cuid())
+  chain             String
+  type              ChainTransactionType
+  txHash            String?                @unique
+  fromAddress       String?
+  toAddress         String
+  amountWei         Decimal                @db.Decimal(78, 0)
+  blockNumber       BigInt?
+  confirmationCount Int                    @default(0)
+  status            ChainTransactionStatus
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  deposits          Deposit[]
+  payouts           Payout[]
+  sweeps            Sweep[]
+}
+
+model IdempotencyKey {
+  key          String   @id
+  scope        String
+  requestHash  String
+  responseJson Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
